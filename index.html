@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Path of Light</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Use Inter font family -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        /* Define CSS Variables for the Visual Engine */
+        :root {
+            /* This variable ranges from 0.0 (Full Light, 100 Alignment) to 1.0 (Full Darkness, 0 Alignment) */
+            --darkness-ratio: 0.5; 
+            --main-text-color: 255, 255, 255; /* White/Light text */
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background-color: #0d1117; /* Dark background */
+            transition: all 3s ease-in-out;
+        }
+
+        #game-container {
+            width: 90%;
+            max-width: 800px;
+            padding: 2rem;
+            border-radius: 1rem;
+            box-shadow: 0 4px 60px rgba(0, 0, 0, 0.5);
+            /* Dynamic Filter: Adjust brightness and saturation based on darkness ratio */
+            filter: 
+                brightness(calc(1.3 - (var(--darkness-ratio) * 0.5))) 
+                saturate(calc(1.5 - (var(--darkness-ratio) * 0.7)));
+            transition: filter 3s ease-in-out;
+            background-color: #1e2531;
+            position: relative;
+            z-index: 10;
+        }
+
+        /* The dynamic visual layer that represents the world's spiritual state */
+        #world-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 5;
+            /* Use a dark color that becomes more opaque as the ratio increases */
+            background-color: rgba(0, 0, 0, calc(var(--darkness-ratio) * 0.8));
+            transition: background-color 3s ease-in-out;
+            /* A subtle glow effect that dims with darkness */
+            box-shadow: 0 0 100px 50px rgba(255, 255, 150, calc(1 - var(--darkness-ratio) * 0.9)) inset;
+        }
+
+        .btn {
+            background-color: #3b82f6; /* Neutral Blue */
+            color: white;
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.5rem;
+            font-weight: 600;
+            transition: background-color 0.2s, transform 0.1s, box-shadow 0.2s;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .btn:hover {
+            background-color: #2563eb;
+            box-shadow: 0 6px 10px rgba(0, 0, 0, 0.2);
+            transform: translateY(-1px);
+        }
+
+        .btn:active {
+            transform: translateY(1px);
+        }
+
+        /* Progress Bar Styling */
+        .stat-group {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .progress-bar-container {
+            width: 150px;
+            height: 10px;
+            background-color: #374151; /* Gray-700 background */
+            border-radius: 5px;
+            overflow: hidden;
+            margin-top: 4px;
+        }
+        .progress-bar-fill {
+            height: 100%;
+            transition: width 1s ease-out;
+        }
+        .bar-alignment {
+            background-color: #10b981; /* Green/Light */
+        }
+        .bar-authority {
+            background-color: #f59e0b; /* Yellow/Political Power */
+        }
+        /* Custom quote styling */
+        .prophetic-fulfillment {
+            display: block;
+            margin-top: 1.5rem;
+            padding: 1rem;
+            border-left: 4px solid #f59e0b;
+            background-color: #2d3748;
+            font-style: italic;
+            color: #d1d5db;
+        }
+        /* Style for final stat display */
+        .final-stat {
+            font-size: 1.25rem;
+            font-weight: 700;
+            margin-top: 0.5rem;
+        }
+    </style>
+</head>
+<body class="text-white">
+
+    <!-- The world overlay that changes opacity based on moralAlignment -->
+    <div id="world-overlay"></div>
+
+    <div id="game-container">
+        <header class="mb-6 pb-4 border-b border-gray-700">
+            <!-- Title simplified -->
+            <h1 class="text-3xl font-extrabold text-center text-yellow-300">The Path of Light</h1>
+            <div class="flex justify-around items-center mt-3 text-sm text-gray-400 font-mono">
+                
+                <!-- Alignment Progress Bar -->
+                <div class="stat-group">
+                    <span class="text-xs">Moral Alignment</span>
+                    <div id="stat-alignment-bar" class="progress-bar-container">
+                        <div class="progress-bar-fill bar-alignment"></div>
+                    </div>
+                    <span id="stat-alignment-value" class="mt-1 text-sm font-bold">50</span>
+                </div>
+                
+                <!-- Worldly Wisdom Progress Bar -->
+                <div class="stat-group">
+                    <span class="text-xs">Worldly Wisdom</span>
+                    <div id="stat-worldlyWisdom-bar" class="progress-bar-container">
+                        <div class="progress-bar-fill bar-authority"></div>
+                    </div>
+                    <span id="stat-worldlyWisdom-value" class="mt-1 text-sm font-bold">50</span>
+                </div>
+            </div>
+        </header>
+
+        <main>
+            <p id="story-text" class="text-lg mb-8 leading-relaxed"></p>
+            <div id="choices" class="space-y-4">
+                <!-- Choices will be injected here -->
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // --- 1. GAME STATE ---
+        const INITIAL_ALIGNMENT = 50;
+        const INITIAL_WISDOM = 50;
+
+        let gameState = {
+            moralAlignment: INITIAL_ALIGNMENT, // 0 (Darkness) to 100 (Light)
+            worldlyWisdom: INITIAL_WISDOM, // 0 (Weak/Rebellious) to 100 (Strong Elite Mandate)
+            currentScene: "scene_01_coronation",
+            hasReformedJustice: false,
+        };
+        
+        // --- 2. STORY DATA ---
+        const storyData = {
+            "scene_01_coronation": {
+                text: "You are the newly crowned King of Judah. The prophet Isaiah kneels before you, his voice resonating with authority: 'The Lord looks upon your heart. Will you seek His strength, or the strength of man?'",
+                choices: [
+                    { 
+                        text: "Focus immediately on the military and alliances to secure the throne.", 
+                        nextScene: "scene_02_syrian_threat",
+                        alignmentChange: -5,
+                        authorityChange: 5, 
+                    },
+                    { 
+                        text: "Focus on internal justice and religious purity, as Isaiah commands.", 
+                        nextScene: "scene_03_justice_reform_1",
+                        alignmentChange: 15,
+                        authorityChange: -5, 
+                    },
+                ]
+            },
+            
+            // --- Dilemma 1: Foreign Policy (Syro-Ephraimitic War - Isaiah 7) ---
+            "scene_02_syrian_threat": {
+                text: "The armies of Aram and Israel march against Jerusalem. Panic grips the court. Isaiah warns: 'If you do not stand firm in your faith, you will not stand at all. Seek no help from other nations.' Your generals urge immediate action.",
+                choices: [
+                    {
+                        text: "Pay massive tribute to Assyria and beg for aid against the invaders.",
+                        nextScene: "scene_04_assur_aid_cost", 
+                        alignmentChange: -25, 
+                        authorityChange: 15,
+                    },
+                    {
+                        text: "Refuse foreign aid. Stand firm on the wall and encourage the people with prophetic faith.",
+                        nextScene: "scene_05_trust_deliverance",
+                        alignmentChange: 20, 
+                        authorityChange: -10,
+                    },
+                ]
+            },
+
+            // --- Dilemma 2: Internal Justice (Isaiah 1, 5) ---
+            "scene_03_justice_reform_1": {
+                text: "Isaiah exposes a terrible corruption: local judges are taking bribes, and nobles are seizing the vineyards of the poor. Isaiah thunders: 'Woe to those who join house to house... until no place is left!' (Isaiah 5:8).",
+                choices: [
+                    {
+                        text: "Publicly shame and prosecute the corrupt nobles and judges, regardless of their status.",
+                        nextScene: "scene_06_justice_prevails",
+                        alignmentChange: 25, 
+                        authorityChange: -20,
+                    },
+                    {
+                        text: "Allow the corruption to continue quietly. Focus on building the army instead.",
+                        nextScene: "scene_04_assur_aid_cost", 
+                        alignmentChange: -15, 
+                        authorityChange: 10,
+                    },
+                ]
+            },
+
+            // --- Negative Path Consequences (Reliance on Man) ---
+            "scene_04_assur_aid_cost": {
+                text: "You chose Assyria. They defeated your immediate enemies but now demand tribute, crippling your nation. You sacrificed faith for temporary safety. The world feels darker. 'Woe to those who go down to Egypt for help... and do not look to the Holy One of Israel.' (Isaiah 31:1)",
+                choices: [
+                    {
+                        text: "Face the debt and prepare for the next challenge.",
+                        nextScene: "scene_07_envoy_dilemma", 
+                        alignmentChange: -5,
+                        authorityChange: -5,
+                    }
+                ]
+            },
+            
+            // --- Positive Path Fulfillment 1 (Deliverance) ---
+            "scene_05_trust_deliverance": {
+                text: "You stood firm, rejecting foreign alliances. The Lord confounded the invaders, and Jerusalem is safe without tribute. A true fulfillment of the promise of the Davidic covenant has come to pass. <span class='prophetic-fulfillment'>'For to us a child is born, to us a son is given, and the government will be on his shoulders. He will be called Wonderful Counselor, Mighty God, Everlasting Father, Prince of Peace.' (Isaiah 9:6).</span> The light of hope burns brighter, and your reputation for piety is secured.",
+                choices: [
+                    {
+                        text: "Strengthen your kingdom with this blessing of peace.",
+                        nextScene: "scene_07_envoy_dilemma", 
+                        alignmentChange: 5,
+                        authorityChange: 10,
+                    }
+                ]
+            },
+
+            // --- Positive Path Fulfillment 2 (Justice) ---
+            "scene_06_justice_prevails": {
+                text: "The courts are fair, the oppressed are sheltered, and the corrupt have fled. The Lord has restored your land. The promised blessings for righteousness are manifesting immediately within your borders. <span class='prophetic-fulfillment'>'Then your light will break forth like the dawn, and your healing will quickly appear; then your righteousness will go before you, and the glory of the Lord will be your rear guard.' (Isaiah 58:8).</span> The spiritual brightness of the world has surged.",
+                choices: [
+                    {
+                        text: "Embrace the dawn of true righteousness.",
+                        nextScene: "scene_07_envoy_dilemma", 
+                        alignmentChange: 5,
+                        authorityChange: -5,
+                    }
+                ]
+            },
+
+            // --- Dilemma 3: Envoys and Diplomacy (Hezekiah's mistake - Isaiah 39) ---
+            "scene_07_envoy_dilemma": {
+                text: "Envoys arrive from Babylon, praising your recent stability. They are clearly scoping out your kingdom. Your advisors urge you to impress them with your strength to secure a powerful future alliance.",
+                choices: [
+                    {
+                        text: "Show the Babylonian envoys every treasure and armory in your royal house.",
+                        nextScene: "scene_08_babylon_warning",
+                        alignmentChange: -15, 
+                        authorityChange: 10,
+                    },
+                    {
+                        text: "Receive them humbly, show only meager gifts, and trust the Lord, not Babylon, for the future.",
+                        nextScene: "scene_09_prophecy_vision",
+                        alignmentChange: 10, 
+                        authorityChange: -5,
+                    },
+                ]
+            },
+            
+            // --- Negative Path 3 Consequence (Babylonian Warning) ---
+            "scene_08_babylon_warning": {
+                text: "You chose pride and revealed your wealth. The envoys leave knowing the exact measure of your weakness. Isaiah arrives, his face grim: 'Behold, the days are coming when all that is in your house... shall be carried to Babylon; nothing shall be left.' (Isaiah 39:6). The vision of future doom casts a chill upon the world.",
+                choices: [
+                    {
+                        text: "Receive the grim prophecy and prepare for the inevitable future.",
+                        nextScene: "scene_10_moral_scandal", 
+                        alignmentChange: -5,
+                        authorityChange: -5,
+                    }
+                ]
+            },
+
+            // --- Positive Path 3 Fulfillment (Prophecy Event) ---
+            "scene_09_prophecy_vision": {
+                text: "You chose humility. Later that night, Isaiah experiences a vision of the Lord's glory, establishing the Servant. This vision reinforces your path of quiet strength and mercy, bringing true peace to the court. <span class='prophetic-fulfillment'>'A bruised reed he will not break, and a dimly burning wick he will not extinguish; he will faithfully bring forth justice.' (Isaiah 42:3).</span>",
+                choices: [
+                    {
+                        text: "Accept the vision as a guide for merciful and quiet strength.",
+                        nextScene: "scene_10_moral_scandal",
+                        alignmentChange: 10,
+                        authorityChange: 5,
+                    }
+                ]
+            },
+
+            // --- Dilemma 4: Moral Crisis (Cultural & Leadership) ---
+            "scene_10_moral_scandal": {
+                text: "A major scandal erupts: a powerful noble is exposed for defrauding the temple treasury. Your advisors demand you cover it up to maintain political stability and avoid civil unrest among the elite.",
+                choices: [
+                    {
+                        text: "Expose the noble publicly, seize his wealth for the poor, and risk the backlash of the entire noble class.",
+                        nextScene: "scene_11_sennacherib_dilemma",
+                        alignmentChange: 20, 
+                        authorityChange: -25, // Extreme loss of political power among the elite
+                    },
+                    {
+                        text: "Cover up the scandal. Maintain order at all costs, ensuring the noble class remains loyal.",
+                        nextScene: "scene_11_sennacherib_dilemma",
+                        alignmentChange: -15,
+                        authorityChange: 20, // Elite support grows
+                    },
+                ]
+            },
+
+
+            // --- Dilemma 5: Sennacherib's Final Siege (Isaiah 36-37) ---
+            "scene_11_sennacherib_dilemma": {
+                text: "The final, greatest test. The massive Assyrian army under Sennacherib surrounds Jerusalem. His commander mocks your God and demands surrender. If your Alignment is low, the darkness in the world is nearly suffocating. Your only resource is faith.",
+                choices: [
+                    {
+                        text: "Negotiate surrender terms immediately and offer to drain the remaining treasury as ransom.",
+                        nextScene: "scene_12_ransom_bitter_peace",
+                        alignmentChange: -15, 
+                        authorityChange: 5,
+                    },
+                    {
+                        text: "Take the commander's message to the Temple, spread it before the Lord, and rely entirely on Isaiah's word.",
+                        nextScene: "scene_13_divine_deliverance_check",
+                        alignmentChange: 35, // The ultimate act of faith
+                        authorityChange: -10,
+                    },
+                ]
+            },
+            
+            // --- Negative Path 5 Consequence ---
+            "scene_12_ransom_bitter_peace": {
+                text: "The ransom buys a brief, hollow peace. You saved the city from siege but lost all spiritual sovereignty and economic independence. The darkness of fear never fully leaves your people. The kingdom is bound by the yoke of Assyria.",
+                choices: [
+                    {
+                        text: "Face the dark future.",
+                        nextScene: "scene_14_final_ending", 
+                        alignmentChange: -5,
+                    }
+                ]
+            },
+
+            // --- Positive Path 5 Fulfillment (Check if alignment is high enough for miracle) ---
+            "scene_13_divine_deliverance_check": {
+                text: "You pray for deliverance, clinging to the promise of the Holy One of Israel. You await the answer from the Lord through Isaiah...",
+                choices: [
+                    {
+                        text: "Hear the Word of the Lord.",
+                        nextScene: "check_final_miracle",
+                        alignmentChange: 0,
+                    }
+                ]
+            },
+
+            // --- ENDING SCENE CHECK (Logic driven) ---
+            "check_final_miracle": {
+                text: "Processing final judgment...", // Placeholder, overridden by goToScene
+                choices: [
+                    {
+                        text: "View Final Outcome.",
+                        nextScene: "scene_14_final_ending",
+                        alignmentChange: 0,
+                    }
+                ]
+            },
+
+            // --- Ending Scene ---
+            "scene_14_final_ending": {
+                // Text will be dynamically generated to provide a definitive ending summary.
+                text: "Your reign is complete.",
+                choices: [
+                    {
+                        text: "Start a New Reign and Choose a Different Path",
+                        nextScene: "scene_01_coronation", 
+                        alignmentChange: 0,
+                    }
+                ]
+            }
+        };
+
+
+        // --- 3. THE CHOICE ENGINE (Logic) ---
+
+        // Handles all game logic when a choice button is clicked.
+        function handleChoice(choice) {
+            
+            // Special case: If choosing to start a new reign, trigger the reset.
+            if (choice.nextScene === "scene_01_coronation") {
+                startGame();
+                return; // Exit handleChoice, as startGame handles the scene transition
+            }
+
+            // 1. Update Game State (Alignment, Authority)
+            if (choice.alignmentChange) {
+                updateAlignment(choice.alignmentChange);
+            }
+            if (choice.authorityChange) {
+                updateWisdom(choice.authorityChange); // Calling the renamed function
+            }
+
+            // 2. Transition to the Next Scene
+            goToScene(choice.nextScene);
+        }
+
+        // Updates the moralAlignment score and triggers the visual engine.
+        function updateAlignment(scoreChange) {
+            // Apply change and clamp the score between 0 and 100
+            gameState.moralAlignment = Math.min(100, Math.max(0, gameState.moralAlignment + scoreChange));
+            
+            // Trigger visual and stat updates
+            updateStatDisplay(); 
+            updateVisualEngine(); 
+
+            console.log(`Alignment changed by ${scoreChange}. New alignment: ${gameState.moralAlignment}`);
+        }
+        
+        // Updates the worldlyWisdom score
+        function updateWisdom(scoreChange) {
+            // Apply change and clamp the score between 0 and 100
+            gameState.worldlyWisdom = Math.min(100, Math.max(0, gameState.worldlyWisdom + scoreChange));
+            
+            updateStatDisplay();
+            console.log(`Worldly Wisdom changed by ${scoreChange}. New wisdom: ${gameState.worldlyWisdom}`);
+        }
+
+        // Renders the current scene's text and choices to the UI.
+        function goToScene(sceneID) {
+            gameState.currentScene = sceneID;
+            let sceneData = storyData[sceneID];
+            
+            // --- Special Game Logic Check for the Final Miracle ---
+            if (sceneID === "check_final_miracle") {
+                const alignment = gameState.moralAlignment;
+                if (alignment >= 80) {
+                    sceneData.text = "Because you showed consistent faith and mercy, the Lord delivered you. That night, an Angel of the Lord struck down the Assyrian camp! Sennacherib retreats in shame! Isaiah proclaims the fulfillment of the promise of peace and security. <span class='prophetic-fulfillment'>'The people walking in darkness have seen a great light... For you have broken the yoke of their burden.' (Isaiah 9:2, 4).</span> The siege is over!";
+                    gameState.moralAlignment = 100; // Cap at max light
+                } else if (alignment >= 40) {
+                    sceneData.text = "Your mixed choices—a blend of faith and fear—result in a partial deliverance. The Assyrians lift the siege, but only after you surrender substantial territory and sign harsh treaties. The light flickers, but the promises of Zion's full glory are delayed.";
+                    gameState.moralAlignment = Math.max(40, alignment - 10);
+                } else {
+                    sceneData.text = "Your reliance on man and neglect of justice leads to catastrophe. The siege breaks the city. Though your life is spared, Jerusalem is humbled and the Temple stripped bare. The darkness is nearly absolute. 'The Lord has poured out on them the heat of his anger.' (Isaiah 42:25)";
+                    gameState.moralAlignment = Math.min(10, alignment + 5);
+                }
+                sceneData.choices[0].nextScene = "scene_14_final_ending"; // Force move to ending
+            }
+
+
+            if (sceneID === "scene_14_final_ending") {
+                const finalAlignment = gameState.moralAlignment;
+                const finalWisdom = gameState.worldlyWisdom;
+                
+                let outcome = "Your legacy is one of **FAILURE**. You consistently prioritized fleeting human power over the prophetic word, leading to spiritual ruin and the oppression of your people.";
+                let colorClass = 'text-red-400';
+                let wisdomSummary = "Your reliance on foreign treaties and the counsel of nobles ensured temporary stability, but ultimately led to a national humiliation and eventual servitude.";
+
+                if (finalAlignment >= 80) {
+                    outcome = "Your legacy is one of **PURE LIGHT AND RIGHTEOUSNESS**. You trusted the Lord implicitly, restored justice to the gates, and witnessed the complete fulfillment of beneficial prophecies.";
+                    colorClass = 'text-yellow-300';
+                    wisdomSummary = `Despite your low **Worldly Wisdom** (${finalWisdom}), your faith alone secured the kingdom's prosperity. The political risks you took for righteousness were rewarded by divine deliverance.`;
+                } else if (finalAlignment >= 50) {
+                    outcome = "Your legacy is **MIXED**. You sought the light but often succumbed to fear, leading to partial blessings and partial judgment. Peace is temporary, and the path forward remains uncertain.";
+                    colorClass = 'text-gray-400';
+                    wisdomSummary = `Your **Worldly Wisdom** (${finalWisdom}) balanced your faith, but often led to painful compromises. You kept the kingdom intact, but the prophetic light never fully shone.`;
+                } else if (finalAlignment < 30) {
+                    colorClass = 'text-red-600';
+                }
+                
+                sceneData.text = `
+                    <h2 class="text-2xl font-bold mb-4 text-center">THE END OF THE REIGN</h2>
+                    <div class="flex justify-around mb-6">
+                        <div class="final-stat text-center">Moral Alignment: <span class="${finalAlignment >= 80 ? 'text-green-400' : finalAlignment < 30 ? 'text-red-400' : 'text-gray-300'}">${finalAlignment}</span></div>
+                        <div class="final-stat text-center">Worldly Wisdom: <span class="${finalWisdom >= 80 ? 'text-yellow-400' : finalWisdom < 30 ? 'text-red-400' : 'text-gray-300'}">${finalWisdom}</span></div>
+                    </div>
+                    
+                    <span class="${colorClass} font-bold text-xl block text-center">${outcome}</span>
+                    
+                    <p class="mt-4 text-sm leading-relaxed">${wisdomSummary}</p>
+                    
+                    <p class="mt-6 text-center">The book is sealed. Your choices have defined the fate of Zion.</p>
+                    <br>
+                `;
+
+                if (finalAlignment >= 80) {
+                    sceneData.text += `<span class='prophetic-fulfillment'>'Arise, shine, for your light has come, and the glory of the Lord rises upon you. Nations will come to your light, and kings to the brightness of your dawn.' (Isaiah 60:1, 3).</span>`;
+                }
+                
+                // Ensure the choices array is defined even if the text generation logic runs
+                sceneData.choices = [
+                    {
+                        text: "Start a New Reign and Choose a Different Path",
+                        nextScene: "scene_01_coronation", 
+                        alignmentChange: 0,
+                        authorityChange: 0,
+                    }
+                ];
+            }
+
+
+            if (!sceneData) {
+                console.error("Error: Scene ID not found:", sceneID);
+                document.getElementById('story-text').textContent = "ERROR: Game data corrupted.";
+                document.getElementById('choices').innerHTML = '';
+                return;
+            }
+
+            // Update main story text
+            document.getElementById('story-text').innerHTML = sceneData.text; // Use innerHTML for <br> and <span> tags
+            
+            // Render new choices
+            const choicesDiv = document.getElementById('choices');
+            choicesDiv.innerHTML = ''; // Clear previous choices
+
+            sceneData.choices.forEach(choice => {
+                const button = document.createElement('button');
+                button.textContent = choice.text;
+                button.className = `btn w-full text-left transition-all`; 
+                
+                // Add resource change text to button
+                let resourceText = "";
+                if (choice.authorityChange) {
+                    resourceText += ` (Wisdom Change: ${choice.authorityChange > 0 ? '+' : ''}${choice.authorityChange})`; 
+                }
+                if (choice.alignmentChange) {
+                    resourceText += ` (Align Change: ${choice.alignmentChange > 0 ? '+' : ''}${choice.alignmentChange})`;
+                }
+                
+                button.textContent += resourceText;
+
+                button.onclick = () => handleChoice(choice);
+                choicesDiv.appendChild(button);
+            });
+
+            // Ensure stats are updated for the new scene, unless it's the final screen
+            if (sceneID !== "scene_14_final_ending") {
+                updateStatDisplay();
+            }
+        }
+
+        // Helper function to update a progress bar visually
+        function renderProgressBar(id, value, valueId) {
+            const barContainer = document.getElementById(id);
+            const fill = barContainer ? barContainer.querySelector('.progress-bar-fill') : null;
+            if (fill) {
+                fill.style.width = `${value}%`;
+            }
+            // Update the text value below the bar
+            const valueEl = document.getElementById(valueId);
+            if (valueEl) {
+                valueEl.textContent = value;
+                // Add color feedback to the text value
+                if (value > 70) {
+                    valueEl.className = 'mt-1 text-sm font-bold text-green-400';
+                } else if (value < 30) {
+                    valueEl.className = 'mt-1 text-sm font-bold text-red-400';
+                } else {
+                    valueEl.className = 'mt-1 text-sm font-bold text-gray-300';
+                }
+            }
+        }
+
+        // Updates the static stats displayed at the top.
+        function updateStatDisplay() {
+            // Render Alignment Bar and Value
+            renderProgressBar('stat-alignment-bar', gameState.moralAlignment, 'stat-alignment-value');
+            
+            // Render Authority Bar and Value
+            renderProgressBar('stat-worldlyWisdom-bar', gameState.worldlyWisdom, 'stat-worldlyWisdom-value');
+        }
+
+
+        // --- 4. THE VISUAL ENGINE (CSS Variable Updates) ---
+
+        // Maps the moralAlignment score (0-100) to the darkness ratio (0.0-1.0) and updates the CSS variable.
+        function updateVisualEngine() {
+            // Calculate darkness ratio: 100 Alignment = 0.0 Darkness; 0 Alignment = 1.0 Darkness
+            const darknessRatio = (100 - gameState.moralAlignment) / 100;
+
+            // Apply the new variable value to the document root, which affects the background/filter
+            document.documentElement.style.setProperty('--darkness-ratio', darknessRatio.toFixed(2));
+        }
+        
+        // --- 5. INITIALIZATION & RESET ---
+
+        // Function to reset all relevant stats to their initial starting point
+        function resetGameState() {
+            gameState.moralAlignment = INITIAL_ALIGNMENT;
+            gameState.worldlyWisdom = INITIAL_WISDOM;
+            gameState.currentScene = "scene_01_coronation";
+            gameState.hasReformedJustice = false; // Reset any persistent flags
+
+            // Immediately update the visuals to reflect the neutral starting state
+            updateVisualEngine();
+            updateStatDisplay();
+        }
+
+        function startGame() {
+            resetGameState();
+            goToScene(gameState.currentScene);
+        }
+
+        // Simple alert function to replace window.alert()
+        function alertUser(message) {
+            console.warn("GAME MESSAGE:", message);
+            // Implement a custom modal UI here for a proper game experience.
+            const container = document.getElementById('game-container');
+            container.style.border = '2px solid red';
+            setTimeout(() => {
+                container.style.border = 'none';
+            }, 500);
+        }
+
+        // Start the game when the page loads
+        window.onload = startGame;
+        
+    </script>
+</body>
+</html>
